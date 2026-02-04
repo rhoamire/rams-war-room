@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Rams Analytics Engine</title>
+    <style>
+        body {
+            background-color: #0f172a;
+            color: #e2e8f0;
+            font-family: 'Courier New', Courier, monospace;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 40px;
+        }
+        h1 { color: #38bdf8; text-transform: uppercase; letter-spacing: 2px; }
+        
+        .control-panel {
+            background: #1e293b;
+            padding: 20px;
+            border-radius: 8px;
+            border: 1px solid #334155;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.5);
+            display: flex;
+            gap: 15px;
+            margin-bottom: 30px;
+        }
+        
+        input {
+            background: #0f172a;
+            border: 1px solid #475569;
+            color: white;
+            padding: 10px;
+            border-radius: 4px;
+            font-family: inherit;
+        }
+        
+        button {
+            background: #38bdf8;
+            color: #0f172a;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 4px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+        button:hover { background: #7dd3fc; }
+        
+        #result-container {
+            border: 2px dashed #334155;
+            width: 900px;
+            height: 500px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            background: #020617;
+        }
+        
+        img { max-width: 100%; border-radius: 4px; }
+        .loader { color: #94a3b8; }
+    </style>
+</head>
+<body>
+
+    <h1>LA Rams Data War Room</h1>
+
+    <div class="control-panel">
+        <div style="flex-grow: 1;">
+            <label>Select Play:</label>
+            <select id="playSelect" style="width: 100%; max-width: 500px;">
+                <option value="" disabled selected>Loading Playbook...</option>
+            </select>
+        </div>
+        <div>
+            <label>Jerseys:</label>
+            <input type="text" id="jerseys" value="9,10,12,2,77">
+        </div>
+        <button onclick="fetchPlot()">ANALYZE</button>
+    </div>
+
+    <div id="result-container">
+        <span class="loader">Waiting for data stream...</span>
+    </div>
+
+    <script>
+        // 1. Load the Playbook immediately
+        window.onload = async function() {
+            try {
+                const response = await fetch('/plays');
+                const plays = await response.json();
+                
+                const select = document.getElementById('playSelect');
+                select.innerHTML = ''; // Clear "Loading..." text
+                
+                plays.forEach(play => {
+                    const opt = document.createElement('option');
+                    opt.value = play.playId;
+                    // Format: "Q1 (2nd & 10) - Stafford pass short right..."
+                    const text = `Q${play.quarter} (${play.down} & ${play.yardsToGo}) - ${play.playDescription.substring(0, 60)}...`;
+                    opt.innerText = text;
+                    
+                    // Auto-select our favorite play 265 for convenience
+                    if (play.playId === 265) opt.selected = true;
+                    
+                    select.appendChild(opt);
+                });
+            } catch (err) {
+                console.error("Failed to load plays", err);
+            }
+        };
+
+        // 2. Fetch Plot (Updated to use the Select value)
+        async function fetchPlot() {
+            const playId = document.getElementById('playSelect').value;
+            const jerseys = document.getElementById('jerseys').value;
+            const container = document.getElementById('result-container');
+            
+            if (!playId) {
+                alert("Please select a play!");
+                return;
+            }
+            
+            container.innerHTML = '<span class="loader">Processing Tactical Data...</span>';
+
+            try {
+                const response = await fetch(`/plot/${playId}?jerseys=${jerseys}`);
+                if (!response.ok) throw new Error("Analysis failed");
+
+                const blob = await response.blob();
+                const imgUrl = URL.createObjectURL(blob);
+                container.innerHTML = `<img src="${imgUrl}" alt="Route Map">`;
+            } catch (err) {
+                container.innerHTML = `<span style="color: #ef4444;">Error: ${err.message}</span>`;
+            }
+        }
+    </script>
+</body>
+</html>
